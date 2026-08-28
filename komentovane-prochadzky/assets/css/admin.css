@@ -1,0 +1,64 @@
+/* Komentované Prechádzky — Admin */
+
+.kp-wrap h1 { display: flex; align-items: center; gap: 12px; }
+
+.kp-table th, .kp-table td { vertical-align: middle; }
+.kp-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.kp-actions .button { margin: 0; }
+
+/* Capacity colors */
+.kp-ok    { color: #000; font-weight: 600; }
+.kp-low   { color: #e67e22; font-weight: 600; }
+.kp-full  { color: #c0392b; font-weight: 600; }
+
+/* Badges */
+.kp-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 0.82em;
+    font-weight: 700;
+}
+.kp-badge-green  { background: #e0e0e0; color: #000; }
+.kp-badge-orange { background: #fff3cd; color: #856404; }
+.kp-badge-red    { background: #f8d7da; color: #721c24; }
+.kp-badge-gray   { background: #e2e3e5; color: #383d41; }
+
+/* Modal */
+.kp-modal {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.kp-modal-content {
+    background: #fff;
+    border-radius: 10px;
+    padding: 28px 36px;
+    min-width: 440px;
+    max-width: 600px;
+    width: 100%;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.22);
+    position: relative;
+}
+.kp-modal-content h2 { margin-top: 0; }
+
+/* Danger button */
+.kp-btn-danger { background: #c0392b !important; color: #fff !important; border-color: #c0392b !important; }
+.kp-btn-danger:hover { background: #96281b !important; }
+
+/* Walk info bar */
+.kp-walk-info {
+    background: #f5f5f5;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 10px 16px;
+    margin-bottom: 16px;
+    font-size: 0.95em;
+}
+
+/* Msg */
+.kp-msg { margin-top: 10px; font-style: italic; color: #000; }
+.kp-msg.error { color: #c0392b; }
