@@ -3,6 +3,46 @@ defined('ABSPATH') || exit;
 
 class KP_Database {
 
+    /** Zvýš pri každej zmene schémy, aby sa spustila migrácia. */
+    const DB_VERSION        = '1.1.0';
+    const OPTION_DB_VERSION = 'kp_db_version';
+
+    /**
+     * Dorovná schému existujúcej instalácie na DB_VERSION.
+     * Beží pri aktivácii aj pri načítaní pluginu (lacný option check).
+     */
+    public static function maybe_upgrade() {
+        if (get_option(self::OPTION_DB_VERSION) === self::DB_VERSION) {
+            return;
+        }
+        self::create_tables();
+        self::add_walk_price_column();
+        update_option(self::OPTION_DB_VERSION, self::DB_VERSION);
+    }
+
+    /**
+     * Pridá kp_walks.price_per_person.
+     *
+     * dbDelta() nedokáže doplniť stĺpce do už existujúcej tabuľky, keď je dotaz
+     * napísaný ako "CREATE TABLE IF NOT EXISTS" – názov tabuľky si z neho prečíta
+     * ako "IF" a diff schémy preskočí. Preto stĺpec pridávame explicitne
+     * a idempotentne.
+     */
+    private static function add_walk_price_column() {
+        global $wpdb;
+        $table = $wpdb->prefix . 'kp_walks';
+
+        $exists = $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE table_schema = DATABASE() AND table_name = %s AND column_name = 'price_per_person'",
+            $table
+        ));
+
+        if (!$exists) {
+            $wpdb->query("ALTER TABLE {$table} ADD COLUMN price_per_person DECIMAL(6,2) DEFAULT NULL AFTER meeting_point");
+        }
+    }
+
     public static function create_tables() {
         global $wpdb;
         $charset = $wpdb->get_charset_collate();
@@ -16,6 +56,7 @@ class KP_Database {
             walk_date       DATETIME NOT NULL,
             description     TEXT,
             meeting_point   VARCHAR(255),
+            price_per_person DECIMAL(6,2) DEFAULT NULL,
             max_capacity    INT DEFAULT 20,
             min_capacity    INT DEFAULT 10,
             status          ENUM('active','cancelled','rescheduled','completed') DEFAULT 'active',
@@ -143,7 +184,7 @@ class KP_Database {
         $limit_sql = absint($args['limit']);
 
         $query = "
-            SELECT b.*, w.walk_date
+            SELECT b.*, w.walk_date, w.price_per_person
             FROM {$wpdb->prefix}kp_bookings b
             JOIN {$wpdb->prefix}kp_walks w ON w.id = b.walk_id
             WHERE {$where_sql}
@@ -161,7 +202,7 @@ class KP_Database {
     public static function get_booking($id) {
         global $wpdb;
         return $wpdb->get_row($wpdb->prepare(
-            "SELECT b.*, w.walk_date, w.meeting_point, w.description
+            "SELECT b.*, w.walk_date, w.meeting_point, w.description, w.price_per_person
              FROM {$wpdb->prefix}kp_bookings b
              JOIN {$wpdb->prefix}kp_walks w ON w.id = b.walk_id
              WHERE b.id = %d",

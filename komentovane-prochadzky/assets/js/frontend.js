@@ -29,6 +29,7 @@
                         '<div class="kp-walk-card-info">' +
                             '<div class="kp-walk-card-date">' + esc(w.date_label) + '</div>' +
                             (w.meeting ? '<div class="kp-walk-card-meeting">&#128205; ' + esc(w.meeting) + '</div>' : '') +
+                            priceTag(w) +
                         '</div>' +
                         '<div class="kp-walk-card-right">' +
                             '<span class="kp-spots-badge' + (few ? ' kp-few' : '') + '">' + spotsLabel + '</span>' +
@@ -79,7 +80,9 @@
         $('#kp-selected-info').html(
             '<strong>' + esc(selectedWalk.date_label) + '</strong>' +
             (selectedWalk.meeting ? '<br>&#128205; ' + esc(selectedWalk.meeting) : '') +
-            '<br>Voľné miesta: <strong>' + selectedWalk.spots_left + '</strong>'
+            '<br>Voľné miesta: <strong>' + selectedWalk.spots_left + '</strong>' +
+            '<br>Cena: <strong>' + esc(priceLabel(selectedWalk)) + ' € / osoba</strong>' +
+            (selectedWalk.discounted ? ' <span class="kp-discount-badge">zľava</span>' : '')
         );
 
         // Nastav max počet osôb podľa voľných miest
@@ -96,9 +99,30 @@
         scrollToWrap();
     }
 
+    /* Cena za osobu vybraného termínu; kp_data.price je len záloha pre stav bez výberu. */
+    function unitPrice(walk) {
+        var p = walk && walk.price !== undefined && walk.price !== null
+            ? parseFloat(walk.price)
+            : parseFloat(kp_data.price);
+        return isNaN(p) ? 0 : p;
+    }
+
+    function priceLabel(walk) {
+        return unitPrice(walk).toFixed(2).replace('.', ',');
+    }
+
+    function priceTag(walk) {
+        if (!walk) return '';
+        var label = '<div class="kp-walk-card-price">' + esc(priceLabel(walk)) + ' € / osoba';
+        if (walk.discounted) {
+            label += ' <span class="kp-discount-badge">zľava</span>';
+        }
+        return label + '</div>';
+    }
+
     function updatePrice() {
         var n     = parseInt($('#kp_num_people').val()) || 1;
-        var total = (n * parseFloat(kp_data.price)).toFixed(2).replace('.', ',');
+        var total = (n * unitPrice(selectedWalk)).toFixed(2).replace('.', ',');
         $('#kp-price-total').text(total + ' €');
     }
 

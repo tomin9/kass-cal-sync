@@ -10,6 +10,7 @@ class KP_Admin {
         add_action('wp_ajax_kp_delete_walk', [$this, 'ajax_delete_walk']);
         add_action('wp_ajax_kp_cancel_walk', [$this, 'ajax_cancel_walk']);
         add_action('wp_ajax_kp_reschedule_walk', [$this, 'ajax_reschedule_walk']);
+        add_action('wp_ajax_kp_update_walk_price', [$this, 'ajax_update_walk_price']);
         add_action('wp_ajax_kp_confirm_payment', [$this, 'ajax_confirm_payment']);
         add_action('wp_ajax_kp_cancel_booking', [$this, 'ajax_cancel_booking']);
         add_action('wp_ajax_kp_save_settings', [$this, 'ajax_save_settings']);
@@ -44,7 +45,8 @@ class KP_Admin {
     // ---- Pages ----
 
     public function page_walks() {
-        $walks = KP_Database::get_walks(['status' => 'all', 'limit' => 200]);
+        $walks      = KP_Database::get_walks(['status' => 'all', 'limit' => 200]);
+        $base_price = KP_Pricing::base();
         ?>
         <div class="wrap kp-wrap">
             <h1>Termíny prechádzok <button class="button button-primary" id="kp-add-walk-btn">+ Pridať termín</button></h1>
@@ -76,6 +78,19 @@ class KP_Admin {
                                 <td>
                                     Min: <input type="number" name="min_capacity" value="10" min="1" max="50" style="width:60px">
                                     Max: <input type="number" name="max_capacity" value="20" min="1" max="100" style="width:60px">
+                                </td>
+                            </tr>
+                            <tr>
+                                <th><label for="price_per_person">Cena za osobu</label></th>
+                                <td>
+                                    <input type="number" name="price_per_person" id="price_per_person"
+                                        step="0.01" min="0" style="width:90px"
+                                        placeholder="<?php echo esc_attr(number_format($base_price, 2, '.', '')); ?>"> €
+                                    <p class="description">
+                                        Nechajte prázdne pre základnú cenu
+                                        <strong><?php echo esc_html(KP_Pricing::format($base_price)); ?> €</strong>.
+                                        Vyplňte len ak má tento termín inú cenu (napr. zľava).
+                                    </p>
                                 </td>
                             </tr>
                         </table>
@@ -118,6 +133,40 @@ class KP_Admin {
                 </div>
             </div>
 
+            <!-- Price Modal -->
+            <div id="kp-modal-price" class="kp-modal" style="display:none;">
+                <div class="kp-modal-content">
+                    <h2>Cena termínu</h2>
+                    <form id="kp-form-price">
+                        <input type="hidden" name="walk_id" id="price_walk_id">
+                        <p class="kp-price-modal-date" id="price_walk_date"></p>
+                        <table class="form-table">
+                            <tr>
+                                <th><label for="price_value">Cena za osobu</label></th>
+                                <td>
+                                    <input type="number" name="price_per_person" id="price_value"
+                                        step="0.01" min="0" style="width:90px"
+                                        placeholder="<?php echo esc_attr(number_format($base_price, 2, '.', '')); ?>"> €
+                                    <p class="description">
+                                        Prázdne pole = základná cena
+                                        <strong><?php echo esc_html(KP_Pricing::format($base_price)); ?> €</strong>.
+                                    </p>
+                                </td>
+                            </tr>
+                        </table>
+                        <p class="description">
+                            Zmena platí pre nové rezervácie aj pre sumy v prehľade rezervácií.
+                            Už odoslané potvrdzovacie emaily sa nemenia.
+                        </p>
+                        <p>
+                            <button type="submit" class="button button-primary">Uložiť cenu</button>
+                            <button type="button" class="button kp-modal-close">Zrušiť</button>
+                        </p>
+                        <div class="kp-msg"></div>
+                    </form>
+                </div>
+            </div>
+
             <!-- Cancel Modal -->
             <div id="kp-modal-cancel" class="kp-modal" style="display:none;">
                 <div class="kp-modal-content">
@@ -145,6 +194,7 @@ class KP_Admin {
                     <tr>
                         <th>Dátum a čas</th>
                         <th>Miesto</th>
+                        <th>Cena / os.</th>
                         <th>Kapacita</th>
                         <th>Prihlásení</th>
                         <th>Stav</th>
@@ -153,7 +203,7 @@ class KP_Admin {
                 </thead>
                 <tbody>
                 <?php if (empty($walks)): ?>
-                    <tr><td colspan="6">Zatiaľ žiadne termíny. <a href="#" id="kp-add-walk-btn-empty">Pridajte prvý termín.</a></td></tr>
+                    <tr><td colspan="7">Zatiaľ žiadne termíny. <a href="#" id="kp-add-walk-btn-empty">Pridajte prvý termín.</a></td></tr>
                 <?php else: foreach ($walks as $w): ?>
                     <?php
                     $date = date_i18n('j. F Y (l), H:i', strtotime($w->walk_date));
@@ -170,6 +220,17 @@ class KP_Admin {
                         <td><strong><?php echo esc_html($date); ?></strong></td>
                         <td><?php echo esc_html($w->meeting_point ?: '—'); ?></td>
                         <td>
+                            <?php if (KP_Pricing::is_custom($w)): ?>
+                                <s class="kp-price-old"><?php echo esc_html(KP_Pricing::format($base_price)); ?> €</s>
+                                <strong><?php echo esc_html(KP_Pricing::format(KP_Pricing::for_walk($w))); ?> €</strong>
+                                <?php if (KP_Pricing::is_discounted($w)): ?>
+                                    <span class="kp-badge kp-badge-orange">zľava</span>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <?php echo esc_html(KP_Pricing::format($base_price)); ?> €
+                            <?php endif; ?>
+                        </td>
+                        <td>
                             <span class="<?php echo $capacity_class; ?>">
                                 <?php echo (int)$w->total_people; ?> / <?php echo (int)$w->max_capacity; ?>
                                 (min <?php echo (int)$w->min_capacity; ?>)
@@ -185,6 +246,10 @@ class KP_Admin {
                         <td><?php echo $status_labels[$w->status] ?? esc_html($w->status); ?></td>
                         <td class="kp-actions">
                             <?php if ($w->status === 'active'): ?>
+                                <button class="button kp-btn-price"
+                                    data-id="<?php echo $w->id; ?>"
+                                    data-price="<?php echo esc_attr(isset($w->price_per_person) && $w->price_per_person !== null ? number_format((float) $w->price_per_person, 2, '.', '') : ''); ?>"
+                                    data-date="<?php echo esc_attr($date); ?>">Cena</button>
                                 <button class="button kp-btn-reschedule"
                                     data-id="<?php echo $w->id; ?>"
                                     data-meeting="<?php echo esc_attr($w->meeting_point); ?>">Presunúť</button>
@@ -252,7 +317,7 @@ class KP_Admin {
                 <?php if (empty($bookings)): ?>
                     <tr><td colspan="9">Žiadne rezervácie.</td></tr>
                 <?php else: foreach ($bookings as $b):
-                    $price = number_format($b->num_people * KP_PRICE_PER_PERSON, 2, ',', ' ');
+                    $price = KP_Pricing::format(KP_Pricing::total($b, $b->num_people));
                     ?>
                     <tr id="kp-booking-<?php echo $b->id; ?>">
                         <td><strong><?php echo esc_html($b->first_name . ' ' . $b->last_name); ?></strong></td>
@@ -312,10 +377,23 @@ class KP_Admin {
                 <h2>Základné nastavenia</h2>
                 <table class="form-table">
                     <tr>
+                        <th><label for="kp_price_per_person">Základná cena za osobu</label></th>
+                        <td>
+                            <input type="number" name="kp_price_per_person" id="kp_price_per_person"
+                                value="<?php echo esc_attr(number_format(KP_Pricing::base(), 2, '.', '')); ?>"
+                                step="0.01" min="0" style="width:90px"> €
+                            <p class="description">
+                                Platí pre všetky termíny, ktoré nemajú vlastnú cenu.
+                                Zľavu na konkrétny dátum nastavíte v <a href="<?php echo esc_url(admin_url('admin.php?page=kp-walks')); ?>">Termínoch</a>
+                                tlačidlom „Cena“.
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
                         <th><label>darujme.sk odkaz</label></th>
                         <td>
                             <input type="url" name="kp_darujme_url" value="<?php echo esc_attr(get_option('kp_darujme_url', '')); ?>" class="large-text" placeholder="https://darujme.sk/...">
-                            <p class="description">Odkaz na Vašu kampaň na darujme.sk (cena: <?php echo KP_PRICE_PER_PERSON; ?> €/os.)</p>
+                            <p class="description">Odkaz na Vašu kampaň na darujme.sk (základná cena: <?php echo esc_html(KP_Pricing::format(KP_Pricing::base())); ?> €/os.)</p>
                         </td>
                     </tr>
                     <tr>
@@ -406,11 +484,12 @@ class KP_Admin {
         if (!$dt) wp_send_json_error(['msg' => 'Neplatný formát dátumu.']);
 
         $id = KP_Database::insert_walk([
-            'walk_date'     => $dt->format('Y-m-d H:i:s'),
-            'meeting_point' => sanitize_text_field($_POST['meeting_point'] ?? ''),
-            'description'   => sanitize_textarea_field($_POST['description'] ?? ''),
-            'min_capacity'  => absint($_POST['min_capacity'] ?? 10),
-            'max_capacity'  => absint($_POST['max_capacity'] ?? 20),
+            'walk_date'        => $dt->format('Y-m-d H:i:s'),
+            'meeting_point'    => sanitize_text_field($_POST['meeting_point'] ?? ''),
+            'description'      => sanitize_textarea_field($_POST['description'] ?? ''),
+            'min_capacity'     => absint($_POST['min_capacity'] ?? 10),
+            'max_capacity'     => absint($_POST['max_capacity'] ?? 20),
+            'price_per_person' => $this->posted_price('price_per_person'),
         ]);
 
         if (!$id) wp_send_json_error(['msg' => 'Chyba pri ukladaní.']);
@@ -420,6 +499,37 @@ class KP_Admin {
         $gcal->create_event($walk);
 
         wp_send_json_success(['msg' => 'Termín bol pridaný.']);
+    }
+
+    /**
+     * Cena z $_POST: prázdne pole znamená NULL = použi základnú cenu.
+     */
+    private function posted_price($key) {
+        $raw = $_POST[$key] ?? '';
+        if (!is_scalar($raw) || trim((string) $raw) === '') {
+            return null;
+        }
+        return number_format(KP_Pricing::sanitize($raw), 2, '.', '');
+    }
+
+    public function ajax_update_walk_price() {
+        $this->verify_nonce();
+
+        $id   = absint($_POST['walk_id'] ?? 0);
+        $walk = KP_Database::get_walk($id);
+        if (!$walk) wp_send_json_error(['msg' => 'Termín nenájdený.']);
+
+        $price = $this->posted_price('price_per_person');
+
+        KP_Database::update_walk($id, ['price_per_person' => $price]);
+
+        if ($price === null) {
+            $msg = 'Termín používa základnú cenu ' . KP_Pricing::format(KP_Pricing::base()) . ' €.';
+        } else {
+            $msg = 'Cena termínu nastavená na ' . KP_Pricing::format($price) . ' €/os.';
+        }
+
+        wp_send_json_success(['msg' => $msg]);
     }
 
     public function ajax_delete_walk() {
@@ -470,13 +580,14 @@ class KP_Admin {
         $old_walk = KP_Database::get_walk($id);
         if (!$old_walk) wp_send_json_error(['msg' => 'Termín nenájdený.']);
 
-        // Create new walk
+        // Create new walk – vrátane vlastnej ceny, aby presun nezrušil zľavu
         $new_id = KP_Database::insert_walk([
-            'walk_date'     => $dt->format('Y-m-d H:i:s'),
-            'meeting_point' => $new_mp ?: $old_walk->meeting_point,
-            'description'   => $old_walk->description,
-            'min_capacity'  => $old_walk->min_capacity,
-            'max_capacity'  => $old_walk->max_capacity,
+            'walk_date'        => $dt->format('Y-m-d H:i:s'),
+            'meeting_point'    => $new_mp ?: $old_walk->meeting_point,
+            'description'      => $old_walk->description,
+            'min_capacity'     => $old_walk->min_capacity,
+            'max_capacity'     => $old_walk->max_capacity,
+            'price_per_person' => isset($old_walk->price_per_person) ? $old_walk->price_per_person : null,
         ]);
 
         KP_Database::update_walk($id, ['status' => 'rescheduled', 'rescheduled_to' => $new_id, 'cancel_reason' => $reason]);
@@ -537,6 +648,7 @@ class KP_Admin {
     public function ajax_save_settings() {
         $this->verify_nonce();
         $fields = [
+            'kp_price_per_person'   => ['KP_Pricing', 'sanitize'],
             'kp_darujme_url'        => 'esc_url_raw',
             'kp_email_from_name'    => 'sanitize_text_field',
             'kp_email_from'         => 'sanitize_email',
@@ -546,9 +658,14 @@ class KP_Admin {
             'kp_gcal_calendar_id'   => 'sanitize_text_field',
         ];
         foreach ($fields as $key => $sanitize) {
-            if (isset($_POST[$key])) {
-                update_option($key, $sanitize($_POST[$key]));
+            if (!isset($_POST[$key])) {
+                continue;
             }
+            // Prázdna základná cena by inak spadla na 0 € – ponechaj pôvodnú hodnotu.
+            if ($key === KP_Pricing::OPTION_BASE_PRICE && trim((string) $_POST[$key]) === '') {
+                continue;
+            }
+            update_option($key, $sanitize($_POST[$key]));
         }
         wp_send_json_success(['msg' => 'Nastavenia uložené.']);
     }

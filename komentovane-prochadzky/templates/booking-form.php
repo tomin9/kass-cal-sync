@@ -50,7 +50,7 @@
                     </select>
                 </div>
                 <div class="kp-price-display">
-                    Cena spolu: <strong id="kp-price-total">9,00 €</strong>
+                    Cena spolu: <strong id="kp-price-total"><?php echo esc_html(KP_Pricing::format(KP_Pricing::base())); ?> €</strong>
                 </div>
             </div>
 

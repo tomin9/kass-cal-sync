@@ -2,18 +2,21 @@
 /**
  * Plugin Name: Komentované Prechádzky
  * Description: Rezervačný systém pre komentované prechádzky s Google Kalendárom a darujme.sk
- * Version: 1.0.0
+ * Version: 1.1.0
  * Text Domain: kp
  */
 
 defined('ABSPATH') || exit;
 
-define('KP_VERSION', '1.0.0');
+define('KP_VERSION', '1.1.0');
 define('KP_DIR', plugin_dir_path(__FILE__));
 define('KP_URL', plugin_dir_url(__FILE__));
+// Predvolená cena za osobu. Skutočná základná cena je editovateľná v Nastaveniach
+// (option kp_price_per_person) – čítaj ju vždy cez KP_Pricing, nie z tejto konštanty.
 define('KP_PRICE_PER_PERSON', 9.00);
 
 require_once KP_DIR . 'includes/class-kp-database.php';
+require_once KP_DIR . 'includes/class-kp-pricing.php';
 require_once KP_DIR . 'includes/class-kp-emails.php';
 require_once KP_DIR . 'includes/class-kp-google-calendar.php';
 require_once KP_DIR . 'includes/class-kp-admin.php';
@@ -26,6 +29,7 @@ register_deactivation_hook(__FILE__, ['KP_Plugin', 'deactivation']);
 class KP_Plugin {
     public static function activation() {
         KP_Database::create_tables();
+        KP_Database::maybe_upgrade();
         if (!wp_next_scheduled('kp_daily_capacity_check')) {
             wp_schedule_event(strtotime('08:00:00'), 'daily', 'kp_daily_capacity_check');
         }
@@ -37,6 +41,9 @@ class KP_Plugin {
 }
 
 add_action('plugins_loaded', function () {
+    // Dorovná schému aj pri update pluginu nahradením súborov (bez reaktivácie).
+    KP_Database::maybe_upgrade();
+
     if (is_admin()) {
         new KP_Admin();
     }

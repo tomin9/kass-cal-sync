@@ -30,6 +30,7 @@
             description:   $(this).find('[name=description]').val(),
             min_capacity:  $(this).find('[name=min_capacity]').val(),
             max_capacity:  $(this).find('[name=max_capacity]').val(),
+            price_per_person: $(this).find('[name=price_per_person]').val(),
         }, function (res) {
             $btn.prop('disabled', false);
             if (res.success) {
@@ -49,6 +50,38 @@
         $.post(kp_admin.ajax_url, { action: 'kp_delete_walk', nonce: kp_admin.nonce, walk_id: id }, function (res) {
             if (res.success) $row.fadeOut(300);
             else alert(res.data.msg);
+        });
+    });
+
+    // --- Cena termínu (zľava na konkrétny dátum) ---
+    $(document).on('click', '.kp-btn-price', function () {
+        $('#price_walk_id').val($(this).data('id'));
+        $('#price_value').val($(this).data('price') || '');
+        $('#price_walk_date').text($(this).data('date') || '');
+        $('#kp-form-price').find('.kp-msg').text('').removeClass('error');
+        openModal('kp-modal-price');
+    });
+
+    $('#kp-form-price').on('submit', function (e) {
+        e.preventDefault();
+        var $btn = $(this).find('[type=submit]');
+        var $msg = $(this).find('.kp-msg');
+        $btn.prop('disabled', true);
+        $msg.text('').removeClass('error');
+
+        $.post(kp_admin.ajax_url, {
+            action:           'kp_update_walk_price',
+            nonce:            kp_admin.nonce,
+            walk_id:          $('#price_walk_id').val(),
+            price_per_person: $(this).find('[name=price_per_person]').val(),
+        }, function (res) {
+            $btn.prop('disabled', false);
+            if (res.success) {
+                $msg.text(res.data.msg);
+                setTimeout(function () { location.reload(); }, 900);
+            } else {
+                $msg.addClass('error').text(res.data.msg);
+            }
         });
     });
 

@@ -62,3 +62,14 @@
 /* Msg */
 .kp-msg { margin-top: 10px; font-style: italic; color: #000; }
 .kp-msg.error { color: #c0392b; }
+
+/* Cena termínu */
+.kp-price-old {
+    color: #888;
+    margin-right: 4px;
+}
+
+.kp-price-modal-date {
+    margin: 0 0 4px;
+    font-weight: 600;
+}

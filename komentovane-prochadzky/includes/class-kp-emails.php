@@ -49,7 +49,7 @@ class KP_Emails {
         if (!$walk) return;
 
         $date = date_i18n('j. F Y (l) \o H:i', strtotime($walk->walk_date));
-        $total_price = number_format($booking->num_people * KP_PRICE_PER_PERSON, 2, ',', ' ');
+        $total_price = KP_Pricing::format(KP_Pricing::total($walk, $booking->num_people));
         $darujme_url = get_option('kp_darujme_url', '');
         $meeting = $walk->meeting_point ? esc_html($walk->meeting_point) : 'Bude upresnené';
 

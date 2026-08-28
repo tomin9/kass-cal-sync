@@ -23,7 +23,7 @@ class KP_Frontend {
         wp_localize_script('kp-frontend', 'kp_data', [
             'ajax_url'     => admin_url('admin-ajax.php'),
             'nonce'        => wp_create_nonce('kp_frontend_nonce'),
-            'price'        => KP_PRICE_PER_PERSON,
+            'price'        => KP_Pricing::base(),
             'darujme_url'  => get_option('kp_darujme_url', ''),
         ]);
     }
@@ -42,6 +42,7 @@ class KP_Frontend {
         foreach ($walks as $w) {
             $spots_left = $w->max_capacity - $w->total_people;
             if ($spots_left <= 0) continue;
+            $price = KP_Pricing::for_walk($w);
             $result[] = [
                 'id'          => $w->id,
                 'date'        => $w->walk_date,
@@ -50,6 +51,8 @@ class KP_Frontend {
                 'description' => $w->description,
                 'spots_left'  => $spots_left,
                 'max'         => $w->max_capacity,
+                'price'       => $price,
+                'discounted'  => KP_Pricing::is_discounted($w),
             ];
         }
         wp_send_json_success($result);
@@ -120,7 +123,7 @@ class KP_Frontend {
         $gcal = new KP_Google_Calendar();
         $gcal->update_event($walk);
 
-        $total_price = number_format($num_people * KP_PRICE_PER_PERSON, 2, ',', ' ');
+        $total_price = KP_Pricing::format(KP_Pricing::total($walk, $num_people));
 
         wp_send_json_success([
             'msg'         => "Rezervácia bola úspešne prijatá! Potvrdenie sme poslali na {$email}.",

@@ -311,3 +311,22 @@
     .kp-field-narrow { max-width: 100%; }
     .kp-payment-box  { min-width: unset; width: 100%; box-sizing: border-box; }
 }
+
+/* Cena na karte termínu + odznak zľavy */
+.kp-walk-card-price {
+    margin-top: 4px;
+    font-size: 14px;
+    color: #444;
+}
+
+.kp-discount-badge {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 7px;
+    border-radius: 10px;
+    background: #e8f0fe;
+    color: #1558b0;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: lowercase;
+}
